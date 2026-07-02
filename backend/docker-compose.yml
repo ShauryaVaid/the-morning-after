@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=production
+    env_file:
+      - .env
+    volumes:
+      # Mount the local cognee db so memory persists across container restarts
+      - cognee_data:/root/.cognee_system
+      
+volumes:
+  cognee_data:
