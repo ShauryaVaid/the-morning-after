@@ -40,16 +40,16 @@ Here is how the AI maps out the data it learns about you:
 mindmap
   root((User Memory Graph))
     Entities
-      Symptoms (e.g. Headache, Nausea)
-      Consumables (e.g. Water, Ibuprofen, Alcohol)
-      User Profile & Preferences
+      Symptoms["Symptoms (Headache, Nausea, etc.)"]
+      Consumables["Consumables (Water, Ibuprofen, Alcohol)"]
+      Profile["User Profile & Preferences"]
     Relationships
-      "Drank at [Time]"
-      "Experienced [Symptom]"
-      "Allergic to [Substance]"
-    Derived Analytics
-      Recovery Score 0-100
-      Chronological Timeline
+      Drank["Drank at Time"]
+      Experienced["Experienced Symptom"]
+      Allergic["Allergic to Substance"]
+    Derived["Derived Analytics"]
+      Score["Recovery Score 0-100"]
+      Timeline["Chronological Timeline"]
 ```
 
 ## ⚡ Event-Driven Recovery Engine
