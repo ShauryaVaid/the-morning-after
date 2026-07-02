@@ -11,7 +11,10 @@ class RecoveryPlanner:
     
     @staticmethod
     def _get_prompt() -> str:
-        with open("backend/app/prompts/planner_prompt.txt", "r") as f:
+        import os
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        prompt_path = os.path.join(base_dir, "prompts", "planner_prompt.txt")
+        with open(prompt_path, "r") as f:
             return f.read()
 
     @staticmethod

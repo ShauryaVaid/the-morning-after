@@ -10,7 +10,10 @@ class IntentEngine:
     
     @staticmethod
     def _get_prompt() -> str:
-        with open("backend/app/prompts/intent_prompt.txt", "r") as f:
+        import os
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        prompt_path = os.path.join(base_dir, "prompts", "intent_prompt.txt")
+        with open(prompt_path, "r") as f:
             return f.read()
 
     @staticmethod

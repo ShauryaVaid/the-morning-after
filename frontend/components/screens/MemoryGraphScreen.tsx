@@ -2,10 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { fetchDemoState, fetchMetrics } from "../../services/api";
-import { ReactFlow, Background, Controls, MiniMap, Node, Edge } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
+import { ReactFlow, Background as RfBg, Controls, MiniMap, Node, Edge } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { motion, AnimatePresence } from "framer-motion";
+import { Search, Brain, HelpCircle, Network, Info, Award, Cpu } from "lucide-react";
+import { getOrCreateSessionId } from "../../lib/session";
 
-import { motion } from "framer-motion";
+const TYPE_COLORS: Record<string, { bg: string; fg: string; border: string; glow: string }> = {
+  Person: { bg: "rgba(167, 108, 255, 0.12)", fg: "#FFFFFF", border: "rgba(167, 108, 255, 0.5)", glow: "0 0 15px rgba(167, 108, 255, 0.3)" },
+  State: { bg: "rgba(56, 189, 248, 0.12)", fg: "#FFFFFF", border: "rgba(56, 189, 248, 0.5)", glow: "0 0 15px rgba(56, 189, 248, 0.3)" },
+  Memory: { bg: "rgba(34, 197, 94, 0.12)", fg: "#FFFFFF", border: "rgba(34, 197, 94, 0.4)", glow: "0 0 15px rgba(34, 197, 94, 0.25)" },
+  Remedy: { bg: "rgba(244, 114, 182, 0.12)", fg: "#FFFFFF", border: "rgba(244, 114, 182, 0.5)", glow: "0 0 15px rgba(244, 114, 182, 0.3)" },
+  Symptom: { bg: "rgba(245, 158, 11, 0.12)", fg: "#FFFFFF", border: "rgba(245, 158, 11, 0.5)", glow: "0 0 15px rgba(245, 158, 11, 0.3)" },
+};
 
 export default function MemoryGraphScreen() {
   const [nodes, setNodes] = useState<Node[]>([]);
@@ -14,273 +23,272 @@ export default function MemoryGraphScreen() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        const [stateRes, metricsRes] = await Promise.all([
-          fetchDemoState(),
-          fetchMetrics()
-        ]);
-        
-        const rawGraph = stateRes.graph;
-        
-        let parsedNodes: Node[] = [];
-        let parsedEdges: Edge[] = [];
-        
-        if (rawGraph && Array.isArray(rawGraph.nodes)) {
-          parsedNodes = rawGraph.nodes.map((n: any, i: number, arr: any[]) => {
-            const angle = (i / Math.max(arr.length - 1, 1)) * Math.PI * 2;
-            const radius = 200; 
-            return {
-               id: String(n.id || n),
-               position: i === 0 ? { x: 250, y: 200 } : { x: 250 + radius * Math.cos(angle), y: 200 + radius * Math.sin(angle) },
-               data: { label: typeof n === 'string' ? n : (n.label || n.name || n.id) },
-               style: { 
-                 background: i === 0 ? 'linear-gradient(135deg, var(--accent), #0056D6)' : 'rgba(255, 255, 255, 0.9)',
-                 color: i === 0 ? '#FFF' : 'var(--text-primary)',
-                 border: i === 0 ? 'none' : '1px solid var(--glass-border)',
-                 borderRadius: '16px',
-                 padding: '10px 16px',
-                 fontWeight: 600,
-                 fontSize: '13px',
-                 boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
-               }
-            }
-          });
+  const loadGraph = async () => {
+    try {
+      const session_id = getOrCreateSessionId();
+      const [stateRes, metricsRes] = await Promise.all([
+        fetchDemoState(session_id),
+        fetchMetrics(session_id),
+      ]);
+      const rawGraph = stateRes.graph;
+
+      let parsedNodes: Node[] = [];
+      let parsedEdges: Edge[] = [];
+
+      if (rawGraph && Array.isArray(rawGraph.nodes) && rawGraph.nodes.length > 0) {
+        // Find user node as center, default to first node
+        const userIdx = rawGraph.nodes.findIndex((n: any) => n.id === "user");
+        const center = userIdx >= 0 ? rawGraph.nodes[userIdx] : rawGraph.nodes[0];
+        const centerId = center.id;
+
+        parsedNodes = rawGraph.nodes.map((n: any, idx: number) => {
+          const isCenter = n.id === centerId;
+          // Calculate circle offsets
+          const angle = (idx / Math.max(rawGraph.nodes.length - 1, 1)) * Math.PI * 2;
+          const radius = isCenter ? 0 : 200;
           
-          if (Array.isArray(rawGraph.edges)) {
-            parsedEdges = rawGraph.edges.map((e: any, i: number) => ({
-              id: `e${i}`,
-              source: String(e.source || e[0] || (parsedNodes[0] ? parsedNodes[0].id : '')),
-              target: String(e.target || e[1] || (parsedNodes[i] ? parsedNodes[i].id : '')),
-              animated: true,
-              style: { stroke: 'var(--accent)', strokeWidth: 2, opacity: 0.5 }
-            }));
-          } else {
-             parsedEdges = parsedNodes.map((n, i) => {
-               if (i === 0) return null;
-               return {
-                 id: `edge-${i}`,
-                 source: parsedNodes[0].id,
-                 target: n.id,
-                 animated: true,
-                 style: { stroke: 'rgba(0,0,0,0.1)', strokeDasharray: '4,4' }
-               };
-             }).filter(Boolean) as Edge[];
-          }
-        } else {
-           const mockLabels = ["User", "Context", "History", "Recovery", "Symptoms"];
-           parsedNodes = mockLabels.map((name, i) => {
-             const angle = (i / 4) * Math.PI * 2;
-             return {
-                id: name,
-                position: i === 0 ? { x: 250, y: 200 } : { x: 250 + 150 * Math.cos(angle), y: 200 + 150 * Math.sin(angle) },
-                data: { label: name },
-                style: { 
-                  background: i === 0 ? 'linear-gradient(135deg, var(--accent), #0056D6)' : 'rgba(255, 255, 255, 0.9)',
-                  color: i === 0 ? '#FFF' : 'var(--text-primary)',
-                  border: i === 0 ? 'none' : '1px solid var(--glass-border)',
-                  borderRadius: '16px',
-                  padding: '10px 16px',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                }
-             }
-           });
-           parsedEdges = parsedNodes.map((n, i) => {
-               if (i === 0) return null;
-               return {
-                 id: `edge-${i}`,
-                 source: parsedNodes[0].id,
-                 target: n.id,
-                 animated: true,
-                 style: { stroke: 'rgba(0,0,0,0.1)', strokeDasharray: '4,4' }
-               };
-           }).filter(Boolean) as Edge[];
+          const type = n.type || "Memory";
+          const colors = TYPE_COLORS[type] || TYPE_COLORS.Memory;
+
+          return {
+            id: String(n.id),
+            position: isCenter
+              ? { x: 300, y: 200 }
+              : { x: 300 + radius * Math.cos(angle), y: 200 + radius * Math.sin(angle) },
+            data: { label: n.label || n.id },
+            style: {
+              background: "rgba(20, 16, 38, 0.75)",
+              color: colors.fg,
+              border: `1px solid ${colors.border}`,
+              borderRadius: 12,
+              padding: "10px 14px",
+              fontWeight: 600,
+              fontSize: "12px",
+              boxShadow: `${colors.glow}, inset 0 0 10px ${colors.border}15`,
+              minWidth: 100,
+              textAlign: "center" as const,
+              backdropFilter: "blur(12px)",
+              WebkitBackdropFilter: "blur(12px)",
+            },
+          };
+        });
+
+        if (Array.isArray(rawGraph.edges)) {
+          parsedEdges = rawGraph.edges.map((e: any, idx: number) => ({
+            id: `e${idx}`,
+            source: String(e.source),
+            target: String(e.target),
+            label: e.label || undefined,
+            animated: true,
+            style: {
+              stroke: "rgba(167, 108, 255, 0.4)",
+              strokeWidth: 2,
+            },
+            labelStyle: { fill: "#BFB8E8", fontSize: 9, fontWeight: 700, fontFamily: "monospace" },
+            labelBgStyle: { fill: "rgba(10, 8, 25, 0.9)", fillOpacity: 0.95 },
+            labelBgPadding: [6, 3] as [number, number],
+            labelBgBorderRadius: 4,
+          }));
         }
-        
-        setNodes(parsedNodes);
-        setEdges(parsedEdges);
-        setMetrics(metricsRes);
-      } catch (err) {
-        console.error("Failed to fetch graph:", err);
-      } finally {
-        setLoading(false);
       }
-    };
-    
-    loadData();
+
+      setNodes(parsedNodes);
+      setEdges(parsedEdges);
+      setMetrics(metricsRes);
+    } catch (err) {
+      console.error("Failed to fetch graph:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadGraph();
+    const interval = setInterval(loadGraph, 5000);
+    return () => clearInterval(interval);
   }, []);
 
-  const filteredNodes = search ? nodes.filter(n => n.data.label.toLowerCase().includes(search.toLowerCase())) : nodes;
+  const filteredNodes = search
+    ? nodes.filter((n) => (n.data.label as string)?.toLowerCase().includes(search.toLowerCase()))
+    : nodes;
 
   return (
     <div
       style={{
         width: "100%",
         height: "100%",
-        padding: "16px",
-        color: "white",
+        padding: 24,
+        color: "var(--text-primary)",
         boxSizing: "border-box",
         display: "flex",
         flexDirection: "column",
-        fontFamily: "'Inter', sans-serif"
+        fontFamily: "'Inter', sans-serif",
+        gap: 16,
       }}
     >
-      {/* Header */}
+      {/* Toolbar */}
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
           alignItems: "center",
-          marginBottom: "16px",
+          flexShrink: 0,
         }}
       >
-        <div>
-          <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 600, color: "var(--text-primary)" }}>🧠 Memory Graph</h2>
-          <p style={{ margin: "4px 0 0", color: "var(--text-primary)", opacity: 0.6, fontSize: "13px" }}>
-            Live view of Cognee's long-term memory network
-          </p>
+        <div className="chip chip-purple">
+          <Network size={12} />
+          Cognee long-term knowledge graph
         </div>
 
-        <input
-          placeholder="Search node..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{
-            width: "160px",
-            padding: "10px 14px",
-            borderRadius: "16px",
-            border: "1px solid rgba(0, 0, 0, 0.05)",
-            background: "#FFFFFF",
-            color: "#1F2937",
-            outline: "none",
-            fontSize: "13px",
-            transition: "all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.02)"
-          }}
-          onFocus={(e) => {
-            e.target.style.border = "1px solid var(--accent)";
-            e.target.style.boxShadow = "0 8px 24px rgba(99, 102, 241, 0.15)";
-            e.target.style.transform = "scale(1.02)";
-          }}
-          onBlur={(e) => {
-            e.target.style.border = "1px solid rgba(0, 0, 0, 0.05)";
-            e.target.style.boxShadow = "0 4px 12px rgba(0,0,0,0.02)";
-            e.target.style.transform = "scale(1)";
-          }}
-        />
+        <div style={{ position: "relative" }}>
+          <Search size={14} style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }} />
+          <input
+            placeholder="Search node..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="input-dark"
+            style={{ width: 220, padding: "8px 12px 8px 32px", fontSize: 13, height: 38 }}
+          />
+        </div>
       </div>
 
-      {/* Graph Area */}
+      {/* Graph Visualizer Panel */}
       <div
+        className="glass-card"
         style={{
           flex: 1,
           position: "relative",
-          borderRadius: "24px",
-          background: "#FFFFFF",
           overflow: "hidden",
-          border: "1px solid rgba(0, 0, 0, 0.03)",
-          boxShadow: "0 8px 24px rgba(0, 0, 0, 0.06)",
+          background: "rgba(5, 4, 12, 0.4)",
+          minHeight: 0,
+          border: "1px solid var(--glass-border)",
         }}
       >
         {loading ? (
-          <div style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", color: "#6B7280", fontSize: "14px" }}>
-            Syncing Knowledge Graph...
-          </div>
-        ) : (
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 100, damping: 20 }}
-            style={{ width: "100%", height: "100%" }}
-          >
-            <ReactFlow nodes={filteredNodes} edges={edges} fitView>
-              <Background color="#ccc" gap={16} />
-              <Controls />
-              <MiniMap style={{ borderRadius: '12px' }} />
-            </ReactFlow>
-          </motion.div>
-        )}
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-          style={{
-            position: "absolute",
-            right: "16px",
-            bottom: "16px",
-            background: "rgba(0, 0, 0, 0.03)",
-            padding: "8px 14px",
-            borderRadius: "12px",
-            fontSize: "12px",
-            fontWeight: 500,
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            border: "1px solid rgba(0,0,0,0.02)",
-            color: "#6B7280"
-          }}
-        >
-          <div style={{ width: "8px", height: "8px", background: "var(--success)", borderRadius: "50%", animation: "pulse 2s infinite" }} />
-          Graph Synced
-        </motion.div>
-      </div>
-
-      {/* Stats */}
-      <div
-        style={{
-          display: "flex",
-          gap: "12px",
-          marginTop: "16px",
-        }}
-      >
-        {[
-          ["Nodes", metrics ? metrics.graph_nodes : "-"],
-          ["Edges", metrics ? metrics.graph_edges : "-"],
-          ["Avg Confidence", metrics ? `${(metrics.average_confidence * 100).toFixed(0)}%` : "-"],
-        ].map((item, idx) => (
           <div
-            key={idx}
             style={{
-              flex: 1,
-              background: "#FFFFFF",
-              border: "1px solid rgba(0, 0, 0, 0.03)",
-              boxShadow: "0 8px 24px rgba(0, 0, 0, 0.06)",
-              padding: "16px",
-              borderRadius: "24px",
+              position: "absolute",
+              inset: 0,
               display: "flex",
               flexDirection: "column",
+              alignItems: "center",
               justifyContent: "center",
-              transition: "all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = "scale(1.03)";
-              e.currentTarget.style.boxShadow = "0 12px 32px rgba(0, 0, 0, 0.1)";
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = "scale(1)";
-              e.currentTarget.style.boxShadow = "0 8px 24px rgba(0, 0, 0, 0.06)";
+              color: "var(--text-muted)",
+              gap: 12,
             }}
           >
-            <div style={{ color: "#6B7280", fontSize: "13px", fontWeight: 500 }}>
-              {item[0]}
+            <span className="typing-dots"><span /><span /><span /></span>
+            <div style={{ fontSize: 13 }}>Syncing Cognee memories...</div>
+          </div>
+        ) : nodes.length === 0 ? (
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              color: "var(--text-muted)",
+              textAlign: "center",
+              padding: 40,
+              gap: 12,
+            }}
+          >
+            <div style={{ fontSize: 44 }}>🧠</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)" }}>
+              Knowledge graph is empty.
             </div>
-            <div style={{ fontSize: "20px", fontWeight: 700, marginTop: "6px", color: "var(--text-primary)" }}>
-              {item[1]}
+            <div style={{ fontSize: 13, maxWidth: 300, lineHeight: 1.5 }}>
+              Doug hasn't extracted any connections yet. Try saying: "I drank 4 bottles of water last night."
             </div>
           </div>
-        ))}
+        ) : (
+          <ReactFlow
+            nodes={filteredNodes}
+            edges={edges}
+            fitView
+            proOptions={{ hideAttribution: true }}
+          >
+            <RfBg color="rgba(167, 108, 255, 0.05)" gap={24} size={1} />
+            <Controls
+              style={{
+                background: "rgba(20, 16, 38, 0.8)",
+                border: "1px solid var(--glass-border)",
+                borderRadius: 10,
+                boxShadow: "0 4px 20px rgba(0,0,0,0.3)",
+              }}
+            />
+            <MiniMap
+              style={{
+                background: "rgba(20, 16, 38, 0.8)",
+                border: "1px solid var(--glass-border)",
+                borderRadius: 10,
+              }}
+              maskColor="rgba(5, 4, 12, 0.6)"
+              nodeColor={(n) => {
+                const styles = n.style || {};
+                const border = (styles.border as string) || "";
+                if (border.includes("167")) return "#A76CFF";
+                if (border.includes("56")) return "#38BDF8";
+                if (border.includes("34")) return "#22C55E";
+                if (border.includes("244")) return "#F472B6";
+                return "#7859FF";
+              }}
+            />
+          </ReactFlow>
+        )}
       </div>
 
-      <style jsx>{`
-        @keyframes pulse {
-          0% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.5); opacity: 0.5; }
-          100% { transform: scale(1); opacity: 1; }
-        }
-      `}</style>
+      {/* Dynamic Graph Stats */}
+      <div style={{ display: "flex", gap: 12, flexShrink: 0 }}>
+        {[
+          { label: "Graph Nodes", value: metrics?.graph_nodes ?? nodes.length, icon: Brain, color: "#A76CFF" },
+          { label: "Graph Edges", value: metrics?.graph_edges ?? edges.length, icon: Network, color: "#38BDF8" },
+          { label: "Sync Status", value: metrics ? `${Math.round(metrics.average_confidence * 100)}% Conf` : "100% Sync", icon: Award, color: "#22C55E" },
+        ].map((stat, idx) => {
+          const Icon = stat.icon;
+          return (
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.05 }}
+              className="glass-card"
+              style={{
+                flex: 1,
+                padding: "16px 20px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 14,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: 1.2 }}>
+                  {stat.label}
+                </div>
+                <div style={{ fontSize: 20, fontWeight: 800, color: "var(--text-primary)", marginTop: 4, fontFamily: "'Space Grotesk', sans-serif" }}>
+                  {stat.value}
+                </div>
+              </div>
+              <div style={{
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                background: `${stat.color}15`,
+                border: `1px solid ${stat.color}25`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: stat.color,
+              }}>
+                <Icon size={14} />
+              </div>
+            </motion.div>
+          );
+        })}
+      </div>
     </div>
   );
 }

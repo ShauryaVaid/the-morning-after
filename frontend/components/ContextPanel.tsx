@@ -1,133 +1,233 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CheckCircle2, Circle, Loader2 } from "lucide-react";
+import { CheckCircle2, Circle, Loader2, Cpu, Brain, Database, Sparkles, Terminal } from "lucide-react";
 import { usePipelineStore } from "../store/usePipelineStore";
 
 interface ContextPanelProps {
   selectedFeature: string;
 }
 
-export default function ContextPanel({ selectedFeature }: ContextPanelProps) {
+export default function ContextPanel({ selectedFeature: _selectedFeature }: ContextPanelProps) {
   const { status, intent, plan, memory_retrieved, isStreaming } = usePipelineStore();
 
   const pipelineSteps = [
-    { id: "intent", label: "Intent Detected", active: !!intent, done: !!plan },
-    { id: "plan", label: "Planner Decision", active: !!plan, done: !!memory_retrieved || status === "Generating Response..." },
-    { id: "memory", label: "Retrieving Knowledge Graph", active: status === "Querying Memory Graph...", done: !!memory_retrieved || status === "Generating Response..." },
-    { id: "llm", label: "LLM Generation", active: status === "Generating Response...", done: !isStreaming && status !== "Idle" },
+    { id: "intent", label: "Intent Detected", icon: Brain, active: !!intent, done: !!plan },
+    { id: "plan", label: "Planner Decision", icon: Cpu, active: !!plan, done: !!memory_retrieved || status === "Generating Response..." },
+    { id: "memory", label: "Retrieving Memory Graph", icon: Database, active: status === "Querying Memory Graph...", done: !!memory_retrieved || status === "Generating Response..." },
+    { id: "llm", label: "LLM Response Generation", icon: Sparkles, active: status === "Generating Response...", done: !isStreaming && status !== "Idle" },
   ];
 
   return (
     <div
       style={{
-        width: "360px",
+        width: 360,
         height: "100%",
-        background: "var(--glass-bg)",
-        backdropFilter: "blur(var(--glass-blur))",
+        background: "rgba(10, 8, 25, 0.4)",
+        backdropFilter: "blur(24px)",
+        WebkitBackdropFilter: "blur(24px)",
         borderLeft: "1px solid var(--glass-border)",
         padding: "24px",
         boxSizing: "border-box",
         display: "flex",
         flexDirection: "column",
-        gap: "24px",
+        gap: 20,
         overflowY: "auto",
         zIndex: 40,
+        flexShrink: 0,
       }}
     >
-      <div style={{ paddingBottom: "16px", borderBottom: "1px solid rgba(0,0,0,0.05)" }}>
-        <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "var(--text-primary)" }}>
-          Live Pipeline
-        </h3>
-        <p style={{ margin: "4px 0 0 0", fontSize: "12px", color: "var(--text-primary)", opacity: 0.6 }}>
+      {/* Header */}
+      <div style={{ paddingBottom: 16, borderBottom: "1px solid var(--glass-border)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+          <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--success)" }} className="animate-pulseDot" />
+          <span style={{ fontSize: 10, fontWeight: 800, color: "var(--success)", textTransform: "uppercase", letterSpacing: 1.5 }}>
+            Live Pipeline Status
+          </span>
+        </div>
+        <h3 style={{ margin: 0, fontSize: 17, fontWeight: 800, color: "#FFFFFF", fontFamily: "'Space Grotesk', sans-serif" }}>
           {status === "Idle" ? "Awaiting input..." : status}
-        </p>
+        </h3>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        {pipelineSteps.map((step, i) => (
-          <div key={step.id} style={{ display: "flex", alignItems: "flex-start", gap: "12px" }}>
-            <div style={{ marginTop: "2px" }}>
-              {step.done ? (
-                <CheckCircle2 size={18} color="var(--success)" />
-              ) : step.active ? (
-                <Loader2 size={18} color="var(--accent)" className="animate-spin" style={{ animation: "spin 1s linear infinite" }} />
-              ) : (
-                <Circle size={18} color="rgba(0,0,0,0.2)" />
-              )}
-            </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ 
-                fontSize: "14px", 
-                fontWeight: step.active ? 600 : 500,
-                color: step.active ? "var(--accent)" : step.done ? "var(--text-primary)" : "rgba(0,0,0,0.4)",
-                transition: "all 0.3s ease"
-              }}>
-                {step.label}
+      {/* Pipeline Step Tracker */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        {pipelineSteps.map((step) => {
+          const Icon = step.icon;
+          return (
+            <div key={step.id} style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
+              <div
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 10,
+                  background: step.done
+                    ? "rgba(34, 197, 94, 0.1)"
+                    : step.active
+                    ? "rgba(167, 108, 255, 0.15)"
+                    : "rgba(255, 255, 255, 0.02)",
+                  border: `1px solid ${
+                    step.done
+                      ? "rgba(34, 197, 94, 0.35)"
+                      : step.active
+                      ? "rgba(167, 108, 255, 0.45)"
+                      : "rgba(255, 255, 255, 0.06)"
+                  }`,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: step.done ? "var(--success)" : step.active ? "var(--accent-purple)" : "var(--text-muted)",
+                  flexShrink: 0,
+                  boxShadow: step.active ? "0 0 14px rgba(167, 108, 255, 0.3)" : "none",
+                }}
+              >
+                {step.done ? (
+                  <CheckCircle2 size={16} />
+                ) : step.active ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Icon size={16} />
+                )}
               </div>
-              
-              {/* Show context details below the step if available */}
-              {step.id === "intent" && step.active && intent && (
-                <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} style={{ fontSize: "12px", color: "var(--text-primary)", opacity: 0.7, marginTop: "4px" }}>
-                  "{intent}"
-                </motion.div>
-              )}
-              {step.id === "memory" && step.done && memory_retrieved && (
-                <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} style={{ fontSize: "12px", color: "var(--text-primary)", opacity: 0.7, marginTop: "4px", padding: "8px", background: "rgba(0,0,0,0.03)", borderRadius: "8px" }}>
-                  {memory_retrieved}
-                </motion.div>
-              )}
+              <div style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: step.active || step.done ? 700 : 500,
+                    color: step.active || step.done ? "#FFFFFF" : "var(--text-muted)",
+                    transition: "color 0.25s ease",
+                  }}
+                >
+                  {step.label}
+                </div>
+
+                {/* Inline detail blocks */}
+                {step.id === "intent" && step.active && intent && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="chip chip-purple"
+                    style={{ marginTop: 6, fontSize: 10, padding: "2px 8px" }}
+                  >
+                    {intent}
+                  </motion.div>
+                )}
+
+                {step.id === "memory" && step.done && memory_retrieved && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    style={{
+                      fontSize: 11.5,
+                      color: "var(--text-secondary)",
+                      marginTop: 8,
+                      padding: 12,
+                      background: "rgba(167, 108, 255, 0.05)",
+                      border: "1px solid rgba(167, 108, 255, 0.15)",
+                      borderRadius: 12,
+                      lineHeight: 1.5,
+                      maxHeight: 110,
+                      overflowY: "auto",
+                      wordBreak: "break-word",
+                    }}
+                  >
+                    {memory_retrieved}
+                  </motion.div>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {/* WHY THIS ADVICE */}
+      {/* WHY THIS ADVICE (Reasoning card) */}
       {memory_retrieved && !isStreaming && (
-        <motion.div 
-          initial={{ opacity: 0, y: 10 }}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          style={{ 
+          className="glass-card"
+          style={{
             marginTop: "auto",
-            padding: "16px",
-            background: "#FFF",
-            borderRadius: "16px",
-            border: "1px solid rgba(0,0,0,0.05)",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.03)"
+            padding: 16,
+            background: "rgba(245, 158, 11, 0.04)",
+            borderColor: "rgba(245, 158, 11, 0.2)",
           }}
         >
-          <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--accent)", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "8px" }}>
-            Why This Advice?
+          <div className="chip chip-amber" style={{ marginBottom: 10, fontSize: 9.5 }}>
+            Why this advice?
           </div>
-          <div style={{ fontSize: "13px", lineHeight: "1.5", color: "var(--text-primary)" }}>
-            Doug recalled your previous preference: <br/>
-            <span style={{ fontStyle: "italic", opacity: 0.8 }}>"{memory_retrieved}"</span>
+          <div style={{ fontSize: 13, lineHeight: 1.6, color: "var(--text-secondary)" }}>
+            Doug recalled your previous preference from the Cognee memory dataset:{" "}
+            <span style={{ fontStyle: "italic", color: "#FFFFFF", fontWeight: 500 }}>
+              "{memory_retrieved}"
+            </span>
           </div>
         </motion.div>
       )}
 
-      {/* JUDGE MODE (Telemetry) */}
-      <div style={{ marginTop: memory_retrieved && !isStreaming ? "0px" : "auto" }}>
-        <details style={{ background: "rgba(0,0,0,0.02)", borderRadius: "12px", padding: "12px", cursor: "pointer" }}>
-          <summary style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", opacity: 0.6, userSelect: "none" }}>
-            Developer Mode (Telemetry)
+      {/* TELEMETRY INSPECTOR (Judge Mode console) */}
+      <div
+        style={{
+          marginTop: memory_retrieved && !isStreaming ? 0 : "auto",
+        }}
+      >
+        <details
+          style={{
+            background: "rgba(5, 4, 12, 0.5)",
+            borderRadius: 14,
+            padding: "12px 14px",
+            border: "1px solid var(--glass-border)",
+            cursor: "pointer",
+          }}
+        >
+          <summary
+            style={{
+              fontSize: 10.5,
+              fontWeight: 800,
+              color: "var(--text-secondary)",
+              userSelect: "none",
+              textTransform: "uppercase",
+              letterSpacing: 1.2,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <Terminal size={12} />
+            Telemetry Console
           </summary>
-          <div style={{ marginTop: "12px", padding: "12px", background: "#1F2937", borderRadius: "8px", color: "#E5E7EB", fontSize: "11px", fontFamily: "monospace", overflowX: "auto", whiteSpace: "pre-wrap" }}>
-            {JSON.stringify({
-              intent,
-              planner_decision: plan,
-              retrieved_node: memory_retrieved,
-              recovery_score: status === "Idle" ? null : "Updating..."
-            }, null, 2)}
-          </div>
+          
+          <pre
+            style={{
+              marginTop: 12,
+              padding: 12,
+              background: "rgba(0,0,0,0.6)",
+              borderRadius: 10,
+              color: "#A76CFF",
+              fontSize: 10.5,
+              fontFamily: "'Fira Code', monospace",
+              overflowX: "auto",
+              whiteSpace: "pre-wrap",
+              maxHeight: 180,
+              overflowY: "auto",
+              border: "1px solid rgba(255, 255, 255, 0.05)",
+            }}
+            onClick={(e) => e.stopPropagation()} // prevent toggle details on text click
+          >
+            {JSON.stringify(
+              {
+                intent: intent || "none",
+                planner_decision: plan || "none",
+                retrieved_context: memory_retrieved || "none",
+                streaming_active: isStreaming,
+                recovery_score: usePipelineStore.getState().recovery_score || 0
+              },
+              null,
+              2
+            )}
+          </pre>
         </details>
       </div>
-
-      <style dangerouslySetInnerHTML={{__html: `
-        @keyframes spin { 100% { transform: rotate(360deg); } }
-        details > summary { list-style: none; }
-        details > summary::-webkit-details-marker { display: none; }
-      `}} />
     </div>
   );
 }

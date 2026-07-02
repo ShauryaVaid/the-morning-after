@@ -12,28 +12,33 @@ class MemoryManager:
     """
     
     @staticmethod
-    async def retrieve_memory(query: str, planner_decision: Dict[str, Any]) -> str:
+    async def retrieve_memory(query: str, session_id: str, planner_decision: Dict[str, Any]) -> str:
         """
         Retrieves relevant memory if the planner decision allows it.
         """
         if not planner_decision.get("retrieve_memory", False):
             return ""
             
-        logger.info(f"Memory Manager: Retrieving memory for '{query}'")
-        recall_response = await CogneeService.recall(query)
+        logger.info(f"Memory Manager: Retrieving memory for '{query}' session={session_id}")
+        dataset_name = f"session_{session_id}"
+        recall_response = await CogneeService.recall(query, dataset_name=dataset_name)
         
         if recall_response.get("status") == "success":
-            results = recall_response.get("result", [])
-            # Format graph entries into a readable string for the LLM
-            memory_texts = []
-            for r in results:
-                if hasattr(r, 'text'):
-                    memory_texts.append(r.text)
-                elif isinstance(r, dict) and 'text' in r:
-                    memory_texts.append(r['text'])
-                    
-            if memory_texts:
-                return "\n".join(memory_texts)
+            result = recall_response.get("result")
+            if isinstance(result, str):
+                return result
+            
+            if isinstance(result, list):
+                # Format graph entries into a readable string for the LLM
+                memory_texts = []
+                for r in result:
+                    if hasattr(r, 'text'):
+                        memory_texts.append(r.text)
+                    elif isinstance(r, dict) and 'text' in r:
+                        memory_texts.append(r['text'])
+                        
+                if memory_texts:
+                    return "\n".join(memory_texts)
         
         return "No relevant memories found."
 

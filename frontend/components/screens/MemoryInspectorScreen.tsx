@@ -1,58 +1,108 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fetchDemoState } from "../../services/api";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { fetchDemoState, improveMemory, forgetMemory } from "../../services/api";
+import { ChevronDown, ChevronUp, Database, Brain, Clock, ShieldAlert, Zap, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { getOrCreateSessionId, clearSessionId } from "../../lib/session";
 
 export default function MemoryInspectorScreen() {
   const [memories, setMemories] = useState<any[]>([]);
+  const [dataset, setDataset] = useState("");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [runningAction, setRunningAction] = useState<string | null>(null);
+
+  const loadData = async () => {
+    try {
+      const session_id = getOrCreateSessionId();
+      const stateRes = await fetchDemoState(session_id);
+      const inspectorData = stateRes.inspector?.memories || [];
+      setDataset(stateRes.inspector?.dataset || `session_${session_id}`);
+
+      const mapped = inspectorData.map((item: any, i: number) => {
+        const content = String(item.content ?? item.details ?? item.text ?? "");
+        return {
+          title: `Memory Node #${i + 1}`,
+          type: item.type || "Knowledge Graph",
+          confidence: item.confidence ? (typeof item.confidence === "string" ? item.confidence : `${Math.round(item.confidence * 100)}%`) : "95%",
+          tag: item.tag || "memory",
+          details: content,
+          created: item.created ? String(eventTime(item.created)) : "—",
+        };
+      });
+
+      setMemories(mapped);
+    } catch (err) {
+      console.error("Failed to fetch inspector state:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const eventTime = (iso: string) => {
+    try {
+      const d = new Date(iso);
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    } catch {
+      return iso?.slice(11, 19) || "—";
+    }
+  };
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const stateRes = await fetchDemoState();
-        const inspectorData = stateRes.inspector || [];
-        
-        const mapped = inspectorData.map((item: any, i: number) => {
-          if (typeof item === 'string') {
-            return {
-              title: `Memory Log ${i+1}`,
-              type: "Observation",
-              confidence: "99%",
-              tag: "Fact",
-              details: item,
-              created: "Just now"
-            };
-          }
-          return {
-            title: item.title || item.name || `Memory Item ${i+1}`,
-            type: item.type || item.category || "Entity",
-            confidence: item.confidence ? `${(item.confidence * 100).toFixed(0)}%` : "95%",
-            tag: item.tag || item.label || "General",
-            details: item.details || item.text || JSON.stringify(item),
-            created: item.created || new Date().toLocaleDateString()
-          };
-        });
-        
-        setMemories(mapped);
-      } catch (err) {
-        console.error("Failed to fetch inspector state:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    
     loadData();
   }, []);
 
-  const filteredMemories = memories.filter(m => 
-    m.title.toLowerCase().includes(search.toLowerCase()) || 
-    (m.details && m.details.toLowerCase().includes(search.toLowerCase())) ||
-    m.type.toLowerCase().includes(search.toLowerCase()) ||
-    m.tag.toLowerCase().includes(search.toLowerCase())
+  const handleImprove = async () => {
+    if (runningAction) return;
+    setRunningAction("improve");
+    setStatus("Running Cognee graph optimization pipeline...");
+    setError("");
+
+    try {
+      const res = await improveMemory();
+      if (res.status === "success" || res.status === "completed") {
+        setStatus("Cognee memory graph optimized successfully!");
+        await loadData();
+      } else {
+        setError(res.error || "Failed to optimize memory graph.");
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to call backend optimization API.");
+    } finally {
+      setRunningAction(null);
+      setTimeout(() => setStatus(""), 4000);
+    }
+  };
+
+  const handleForget = async () => {
+    if (runningAction) return;
+    setRunningAction("forget");
+    setStatus("Clearing Cognee dataset & recovery sessions...");
+    setError("");
+
+    try {
+      await forgetMemory(getOrCreateSessionId());
+      clearSessionId(); // reset localStorage session ID
+      setStatus("Memory forgotten successfully! Reloading session...");
+      
+      setTimeout(() => {
+        window.location.reload();
+      }, 1500);
+    } catch (err: any) {
+      setError(err.message || "Failed to clear Cognee dataset.");
+      setRunningAction(null);
+    }
+  };
+
+  const filtered = memories.filter(
+    (m) =>
+      m.title.toLowerCase().includes(search.toLowerCase()) ||
+      m.details.toLowerCase().includes(search.toLowerCase()) ||
+      m.type.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
@@ -60,183 +110,251 @@ export default function MemoryInspectorScreen() {
       style={{
         width: "100%",
         height: "100%",
-        padding: "16px",
+        padding: 24,
         display: "flex",
         flexDirection: "column",
-        color: "white",
+        color: "var(--text-primary)",
         boxSizing: "border-box",
-        fontFamily: "'Inter', sans-serif"
+        fontFamily: "'Inter', sans-serif",
+        gap: 16,
+        overflowY: "auto",
       }}
     >
-      {/* Header */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "16px",
-        }}
-      >
-        <div>
-          <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 600, color: "var(--text-primary)" }}>🔍 Memory Inspector</h2>
-          <p style={{ marginTop: "4px", color: "var(--text-primary)", opacity: 0.6, fontSize: "13px" }}>
-            Inspect raw facts and embeddings stored inside Cognee's long-term memory.
-          </p>
+      {/* Toolbar */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexShrink: 0 }}>
+        <div className="chip chip-blue">
+          <Database size={12} />
+          {dataset} · {memories.length} entries
         </div>
 
         <input
-          placeholder="Search memory..."
+          placeholder="Search memory graph..."
           value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{
-            width: "160px",
-            padding: "10px 14px",
-            borderRadius: "16px",
-            border: "1px solid rgba(0, 0, 0, 0.05)",
-            background: "#FFFFFF",
-            color: "#1F2937",
-            outline: "none",
-            fontSize: "13px",
-            transition: "all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.02)"
-          }}
-          onFocus={(e) => {
-            e.target.style.border = "1px solid var(--accent)";
-            e.target.style.boxShadow = "0 8px 24px rgba(99, 102, 241, 0.15)";
-            e.target.style.transform = "scale(1.02)";
-          }}
-          onBlur={(e) => {
-            e.target.style.border = "1px solid rgba(0, 0, 0, 0.05)";
-            e.target.style.boxShadow = "0 4px 12px rgba(0,0,0,0.02)";
-            e.target.style.transform = "scale(1)";
-          }}
+          onChange={(e) => setSearch(e.target.value)}
+          className="input-dark"
+          style={{ width: 240, padding: "8px 12px", fontSize: 13, height: 38 }}
         />
       </div>
 
-      {/* Column Headers */}
-      <div style={{ display: "flex", padding: "0 16px 8px 16px", color: "var(--text-primary)", opacity: 0.5, fontSize: "11px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-        <div style={{ flex: 2 }}>Node</div>
-        <div style={{ flex: 1 }}>Type</div>
-        <div style={{ flex: 1, textAlign: "right" }}>Confidence</div>
-        <div style={{ width: "24px" }} />
-      </div>
+      {/* Action status indicators */}
+      <AnimatePresence>
+        {status && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            style={{
+              padding: "10px 14px",
+              borderRadius: 10,
+              background: "rgba(34,197,94,0.1)",
+              border: "1px solid rgba(34,197,94,0.3)",
+              color: "#bbd",
+              fontSize: 12.5,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <CheckCircle2 size={14} style={{ color: "var(--success)" }} />
+            {status}
+          </motion.div>
+        )}
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            style={{
+              padding: "10px 14px",
+              borderRadius: 10,
+              background: "rgba(239,68,68,0.1)",
+              border: "1px solid rgba(239,68,68,0.3)",
+              color: "#fca5a5",
+              fontSize: 12.5,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <AlertCircle size={14} style={{ color: "var(--danger)" }} />
+            {error}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-      {/* Memory Table */}
-      <div
-        style={{
-          flex: 1,
-          overflowY: "auto",
-          display: "flex",
-          flexDirection: "column",
-          gap: "8px",
-          paddingRight: "4px"
-        }}
-      >
+      {/* List */}
+      <div style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, paddingRight: 4, minHeight: 0 }}>
         {loading ? (
-          <div style={{ color: "#6B7280", textAlign: "center", marginTop: "40px", fontSize: "13px" }}>Scanning Memory Graph...</div>
-        ) : filteredMemories.length === 0 ? (
-          <div style={{ color: "#6B7280", textAlign: "center", marginTop: "40px", fontSize: "13px" }}>No memories match your search.</div>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 40, color: "var(--text-muted)", gap: 12 }}>
+            <span className="typing-dots"><span /><span /><span /></span>
+            <div style={{ fontSize: 13 }}>Scanning Cognee database...</div>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div style={{ textAlign: "center", marginTop: 40, color: "var(--text-muted)", padding: 40, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
+            <div style={{ fontSize: 44 }}>🔍</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text-secondary)" }}>
+              No memories found.
+            </div>
+            {memories.length === 0 ? (
+              <div style={{ fontSize: 13, maxWidth: 280, lineHeight: 1.5 }}>
+                Doug hasn't logged anything into Cognee database yet. Introduce yourself in the chat window.
+              </div>
+            ) : (
+              <div style={{ fontSize: 13 }}>No entries match your search.</div>
+            )}
+          </div>
         ) : (
-          filteredMemories.map((memory, index) => {
+          filtered.map((memory, index) => {
             const isExpanded = expandedId === index;
-            
             return (
-              <div
+              <motion.div
                 key={index}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: Math.min(index * 0.03, 0.4) }}
                 onClick={() => setExpandedId(isExpanded ? null : index)}
+                className="glass-card"
                 style={{
-                  background: "#FFFFFF",
-                  borderRadius: "16px",
-                  padding: "16px",
-                  border: "1px solid rgba(0, 0, 0, 0.03)",
-                  boxShadow: "0 4px 12px rgba(0, 0, 0, 0.02)",
-                  transition: "all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)",
+                  padding: 16,
                   cursor: "pointer",
-                  display: "flex",
-                  flexDirection: "column",
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = "scale(1.01)";
-                  e.currentTarget.style.boxShadow = "0 8px 16px rgba(0, 0, 0, 0.06)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = "scale(1)";
-                  e.currentTarget.style.boxShadow = "0 4px 12px rgba(0, 0, 0, 0.02)";
+                  borderLeft: `3px solid ${isExpanded ? "var(--accent-purple)" : "transparent"}`,
+                  background: isExpanded ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.01)",
+                  transition: "background 0.25s ease, border 0.25s ease",
                 }}
               >
-                {/* Row Summary */}
-                <div style={{ display: "flex", alignItems: "center" }}>
-                  <div style={{ flex: 2, display: "flex", flexDirection: "column" }}>
-                    <span style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>{memory.title}</span>
-                    <span style={{ fontSize: "11px", color: "var(--text-primary)", opacity: 0.5, marginTop: "2px" }}>Created: {memory.created}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                  <div
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      background: "rgba(167, 108, 255, 0.12)",
+                      border: "1px solid rgba(167, 108, 255, 0.25)",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "var(--accent-purple)",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Brain size={16} />
                   </div>
-                  
-                  <div style={{ flex: 1, display: "flex", alignItems: "center" }}>
-                    <span style={{ background: "rgba(0, 122, 255, 0.1)", color: "#007AFF", border: "1px solid rgba(0, 122, 255, 0.2)", padding: "4px 8px", borderRadius: "8px", fontSize: "11px", fontWeight: 600 }}>
-                      {memory.type}
-                    </span>
+
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>
+                      {memory.title}
+                    </div>
+                    <div style={{ display: "flex", gap: 12, marginTop: 4, fontSize: 11, color: "var(--text-muted)" }}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <Clock size={10} /> {memory.created}
+                      </span>
+                      <span>{memory.type}</span>
+                    </div>
                   </div>
-                  
-                  <div style={{ flex: 1, textAlign: "right", color: "var(--success)", fontWeight: 700, fontSize: "13px" }}>
+
+                  <div
+                    style={{
+                      padding: "4px 10px",
+                      borderRadius: 999,
+                      background: "rgba(34, 197, 94, 0.12)",
+                      border: "1px solid rgba(34, 197, 94, 0.25)",
+                      color: "#86efac",
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                    }}
+                  >
                     {memory.confidence}
                   </div>
-                  
-                  <div style={{ width: "24px", display: "flex", justifyContent: "flex-end", color: "var(--text-primary)", opacity: 0.3 }}>
+
+                  <div style={{ color: "var(--text-muted)" }}>
                     {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                   </div>
                 </div>
 
-                {/* Expanded Details */}
-                {isExpanded && (
-                  <div style={{ marginTop: "16px", paddingTop: "16px", borderTop: "1px solid rgba(0,0,0,0.05)", animation: "fadeIn 0.3s ease" }}>
-                    <div style={{ color: "var(--text-primary)", opacity: 0.8, fontSize: "13px", lineHeight: "1.6", marginBottom: "12px" }}>
-                      {memory.details}
-                    </div>
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      <span style={{ background: "rgba(255, 149, 0, 0.1)", color: "#FF9500", border: "1px solid rgba(255, 149, 0, 0.2)", padding: "4px 8px", borderRadius: "8px", fontSize: "11px", fontWeight: 600 }}>
-                        {memory.tag}
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
+                <AnimatePresence>
+                  {isExpanded && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      style={{
+                        marginTop: 14,
+                        paddingTop: 14,
+                        borderTop: "1px solid var(--glass-border)",
+                        color: "var(--text-secondary)",
+                        fontSize: 13,
+                        lineHeight: 1.6,
+                        whiteSpace: "pre-wrap",
+                        wordBreak: "break-word",
+                      }}
+                    >
+                      {memory.details || "(empty)"}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
             );
           })
         )}
       </div>
 
-      {/* Footer */}
-      <div
-        style={{
-          marginTop: "16px",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          background: "#FFFFFF",
-          border: "1px solid rgba(0, 0, 0, 0.03)",
-          boxShadow: "0 8px 24px rgba(0, 0, 0, 0.04)",
-          padding: "16px 20px",
-          borderRadius: "20px",
-        }}
-      >
-        <span style={{ fontSize: "14px", fontWeight: 500, color: "var(--text-primary)", opacity: 0.6 }}>Total Nodes Indexed</span>
-        <span
+      {/* Action buttons (real API wrappers) */}
+      <div style={{ display: "flex", gap: 12, flexShrink: 0, marginTop: 4 }}>
+        <button
+          disabled={!!runningAction}
+          onClick={handleImprove}
           style={{
-            color: "var(--accent)",
+            flex: 1,
+            height: 44,
+            borderRadius: 14,
+            border: "none",
+            background: "var(--grad-primary)",
+            color: "white",
+            cursor: "pointer",
             fontWeight: 700,
-            fontSize: "18px"
+            fontSize: 13.5,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+            boxShadow: "var(--shadow-glow-purple)",
           }}
         >
-          {loading ? "-" : memories.length}
-        </span>
-      </div>
+          {runningAction === "improve" ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : (
+            <Zap size={14} />
+          )}
+          Optimize Memory Graph
+        </button>
 
-      <style jsx>{`
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(-5px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
+        <button
+          disabled={!!runningAction}
+          onClick={handleForget}
+          style={{
+            flex: 1,
+            height: 44,
+            borderRadius: 14,
+            border: "1px solid var(--danger)",
+            background: "transparent",
+            color: "var(--danger)",
+            cursor: "pointer",
+            fontWeight: 700,
+            fontSize: 13.5,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 8,
+          }}
+        >
+          {runningAction === "forget" ? (
+            <Loader2 size={14} className="animate-spin" />
+          ) : (
+            <ShieldAlert size={14} />
+          )}
+          Reset Doug's Memory
+        </button>
+      </div>
     </div>
   );
 }

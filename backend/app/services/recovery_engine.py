@@ -71,6 +71,9 @@ class RecoveryEngine:
         new_score = self._calculate_score(episode)
         if new_score != old_score:
             self.append_timeline_event(session_id, "Score Update", f"Recovery score changed from {old_score} to {new_score}")
+            if "score_history" not in episode:
+                episode["score_history"] = [old_score]
+            episode["score_history"].append(new_score)
         
         # Publish update
         await bus.publish("RECOVERY_SCORE_UPDATED", {
@@ -88,6 +91,7 @@ class RecoveryEngine:
                 "medication_taken": False,
                 "symptoms": [],
                 "recovery_score": 25,  # 0-100
+                "score_history": [25],
                 "timeline": [{
                     "timestamp": datetime.now().isoformat(),
                     "event": "Session Started",

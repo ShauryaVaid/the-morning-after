@@ -34,7 +34,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -80,12 +80,28 @@ app.include_router(chat_router)
 app.include_router(memory_router)
 app.include_router(demo_router)
 
+# Mount static frontend files if uvicorn is run directly
+import os
+from fastapi.staticfiles import StaticFiles
+
+base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+static_dir = os.path.join(base_dir, "frontend", "out")
+has_static = any(getattr(route, "name", None) == "static" for route in app.routes)
+if not has_static and os.path.exists(static_dir):
+    app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
+
 @app.get("/health")
 async def health_check():
     """
     Simple API to verify the backend is up.
     """
-    return {"status": "ok", "app": settings.APP_NAME, "environment": settings.ENVIRONMENT}
+    return {
+        "status": "ok",
+        "app": settings.APP_NAME,
+        "environment": settings.ENVIRONMENT,
+        "cognee_mode": "cloud" if settings.cognee_uses_cloud else "local",
+        "llm_model": settings.LLM_MODEL,
+    }
 
 @app.post("/test-memory")
 async def test_memory(name: str):
@@ -115,4 +131,4 @@ async def test_memory(name: str):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("app.main:app", host=settings.HOST, port=settings.PORT, log_level="info")

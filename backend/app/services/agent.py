@@ -17,7 +17,10 @@ class AIRecoveryAgent:
     
     @staticmethod
     def _get_prompt() -> str:
-        with open("backend/app/prompts/system_prompt.txt", "r") as f:
+        import os
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        prompt_path = os.path.join(base_dir, "prompts", "system_prompt.txt")
+        with open(prompt_path, "r") as f:
             return f.read()
 
     @staticmethod
@@ -46,7 +49,7 @@ class AIRecoveryAgent:
         
         # 3. Memory Retrieval
         yield format_sse("status", "Querying Memory Graph...")
-        retrieved_memories = await MemoryManager.retrieve_memory(query=message, planner_decision=plan)
+        retrieved_memories = await MemoryManager.retrieve_memory(query=message, session_id=session_id, planner_decision=plan)
         if retrieved_memories and retrieved_memories != "No relevant memories found.":
             yield format_sse("memory_retrieved", retrieved_memories)
             
@@ -116,7 +119,7 @@ class AIRecoveryAgent:
         logger.info(f"Generated plan: {plan}")
         
         # 3. Memory Retrieval
-        retrieved_memories = await MemoryManager.retrieve_memory(query=message, planner_decision=plan)
+        retrieved_memories = await MemoryManager.retrieve_memory(query=message, session_id=session_id, planner_decision=plan)
         
         # 4. Context Building
         llm_context = ContextBuilder.build_context(retrieved_memories, plan)

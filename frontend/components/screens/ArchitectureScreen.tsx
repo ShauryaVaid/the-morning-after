@@ -1,6 +1,47 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Cpu, Terminal, Database, Server, RefreshCw, Layers, HardDrive, Share2, Compass } from "lucide-react";
+
+const ARCH_STEPS = [
+  {
+    title: "Presentation Layer (Next.js 16)",
+    desc: "Provides a responsive static-export single-page web app styled with dark glassmorphism. Uses Zustand to track the live pipeline state and SSE streams.",
+    icon: Layers,
+    color: "#4F7CFF",
+  },
+  {
+    title: "Orchestration API (FastAPI)",
+    desc: "Serves endpoints for REST actions (/memory, /demo) and streams SSE events (/chat/stream) concurrently using trace IDs for observability.",
+    icon: Server,
+    color: "#38BDF8",
+  },
+  {
+    title: "AI Recovery Agent (Orchestrator)",
+    desc: "Funnels queries through a structured pipeline: Intent Classifier -> Memory Planner -> Context Builder -> LLM Generator.",
+    icon: Cpu,
+    color: "#F59E0B",
+  },
+  {
+    title: "Intelligence Sub-components",
+    desc: "Detects user state logs (water, nap, medication), decides whether to recall/remember/forget, and tags user profiles in the session.",
+    icon: Compass,
+    color: "#BFB8E8",
+    subItems: ["Intent Classifier (LLM + Rule)", "Action Planner (Structured JSON)", "Context Builder (Read-Only)"],
+  },
+  {
+    title: "Memory System (Cognee)",
+    desc: "Abstracts memory graph ingestion, document segmentation, LLM entity extraction, vector/graph index updates, and semantic recall queries.",
+    icon: Database,
+    color: "#A76CFF",
+  },
+  {
+    title: "Decoupled Event Bus",
+    desc: "Publishes asynchronous state events in the background (CHAT_PROCESSED, MEMORY_UPDATED) to recalculate the user score without stalling the generation loop.",
+    icon: Share2,
+    color: "#F472B6",
+  },
+];
 
 export default function ArchitectureScreen() {
   return (
@@ -8,112 +49,105 @@ export default function ArchitectureScreen() {
       style={{
         width: "100%",
         height: "100%",
-        padding: "16px",
+        padding: 24,
         display: "flex",
         flexDirection: "column",
         boxSizing: "border-box",
-        fontFamily: "'Inter', sans-serif"
+        fontFamily: "'Inter', sans-serif",
+        color: "var(--text-primary)",
+        overflowY: "auto",
       }}
     >
       {/* Header */}
-      <div style={{ marginBottom: "24px" }}>
-        <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 700, color: "var(--text-primary)" }}>⚙️ System Architecture</h2>
-        <p style={{ marginTop: "4px", color: "var(--text-primary)", opacity: 0.6, fontSize: "13px" }}>
-          How Cognee Memory Agent connects to the Agentation MCP & React Frontend.
-        </p>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 20,
+          flexShrink: 0,
+        }}
+      >
+        <div className="chip chip-amber">Decoupled System Architecture</div>
+        <div style={{ fontSize: 12, color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 6 }}>
+          <HardDrive size={12} /> Cloud Tenant Active
+        </div>
       </div>
 
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "32px", alignItems: "center", justifyContent: "center", overflowY: "auto" }}>
-        
-        {/* React Frontend */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          style={{ width: "300px", background: "var(--accent)", borderRadius: "20px", padding: "20px", color: "#FFF", textAlign: "center", boxShadow: "0 12px 32px rgba(0, 122, 255, 0.3)" }}
-        >
-          <div style={{ fontWeight: 700, fontSize: "16px" }}>React Frontend (Next.js)</div>
-          <div style={{ fontSize: "12px", opacity: 0.8, marginTop: "8px" }}>Zustand Store, Framer Motion, SSE Client</div>
-        </motion.div>
+      {/* Main Flow List */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, paddingBottom: 24 }}>
+        {ARCH_STEPS.map((step, index) => {
+          const Icon = step.icon;
+          return (
+            <motion.div
+              key={step.title}
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.05, type: "spring", stiffness: 100 }}
+              className="glass-card"
+              style={{
+                padding: 20,
+                display: "flex",
+                gap: 16,
+                alignItems: "flex-start",
+                borderLeft: `3px solid ${step.color}`,
+                background: "rgba(255,255,255,0.015)",
+                position: "relative",
+              }}
+            >
+              {/* Vertical connector helper */}
+              {index < ARCH_STEPS.length - 1 && (
+                <div style={{
+                  position: "absolute",
+                  bottom: -16,
+                  left: 31,
+                  width: 2,
+                  height: 16,
+                  background: `linear-gradient(180deg, ${step.color}80, ${ARCH_STEPS[index+1].color}80)`,
+                  zIndex: 0,
+                }} />
+              )}
 
-        {/* Down Arrow */}
-        <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2 }}
-          style={{ width: "2px", height: "40px", background: "linear-gradient(to bottom, var(--accent), var(--text-primary))", opacity: 0.3 }}
-        />
+              {/* Glowing Icon */}
+              <div style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                background: `${step.color}15`,
+                border: `1px solid ${step.color}35`,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: step.color,
+                boxShadow: `0 0 12px ${step.color}20`,
+                flexShrink: 0,
+                zIndex: 1,
+              }}>
+                <Icon size={16} />
+              </div>
 
-        {/* FastAPI Backend */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.3 }}
-          style={{ width: "400px", background: "#FFF", border: "1px solid var(--glass-border)", borderRadius: "20px", padding: "20px", textAlign: "center", boxShadow: "0 8px 24px rgba(0,0,0,0.05)" }}
-        >
-          <div style={{ fontWeight: 700, fontSize: "16px", color: "var(--text-primary)" }}>FastAPI Backend</div>
-          <div style={{ fontSize: "12px", color: "var(--text-primary)", opacity: 0.6, marginTop: "8px" }}>Python, Server-Sent Events (SSE) Streaming</div>
-          
-          <div style={{ display: "flex", gap: "16px", marginTop: "16px" }}>
-            <div style={{ flex: 1, background: "rgba(0,0,0,0.03)", padding: "12px", borderRadius: "12px" }}>
-              <div style={{ fontWeight: 600, fontSize: "13px", color: "var(--text-primary)" }}>AIRecoveryAgent</div>
-              <div style={{ fontSize: "11px", color: "var(--text-primary)", opacity: 0.5, marginTop: "4px" }}>Yields Pipeline States</div>
-            </div>
-            <div style={{ flex: 1, background: "rgba(0,0,0,0.03)", padding: "12px", borderRadius: "12px" }}>
-              <div style={{ fontWeight: 600, fontSize: "13px", color: "var(--text-primary)" }}>LLM Service</div>
-              <div style={{ fontSize: "11px", color: "var(--text-primary)", opacity: 0.5, marginTop: "4px" }}>Streams text chunks</div>
-            </div>
-          </div>
-        </motion.div>
+              {/* Contents */}
+              <div style={{ flex: 1 }}>
+                <h4 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#FFFFFF", fontFamily: "'Space Grotesk', sans-serif" }}>
+                  {step.title}
+                </h4>
+                <p style={{ margin: "6px 0 0 0", fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.55 }}>
+                  {step.desc}
+                </p>
 
-        {/* Bi-directional arrows */}
-        <div style={{ display: "flex", gap: "80px" }}>
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-            style={{ width: "2px", height: "40px", background: "linear-gradient(to bottom, var(--text-primary), var(--success))", opacity: 0.3 }}
-          />
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-            style={{ width: "2px", height: "40px", background: "linear-gradient(to bottom, var(--text-primary), var(--warning))", opacity: 0.3 }}
-          />
-        </div>
-
-        {/* Integration Layer */}
-        <div style={{ display: "flex", gap: "24px" }}>
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6 }}
-            style={{ width: "220px", background: "#FFF", border: "1px solid var(--glass-border)", borderRadius: "20px", padding: "20px", textAlign: "center", boxShadow: "0 8px 24px rgba(0,0,0,0.05)" }}
-          >
-            <div style={{ fontWeight: 700, fontSize: "16px", color: "var(--success)" }}>Cognee Engine</div>
-            <div style={{ fontSize: "12px", color: "var(--text-primary)", opacity: 0.6, marginTop: "8px" }}>Knowledge Graph Memory</div>
-            <div style={{ marginTop: "12px", fontSize: "11px", color: "var(--text-primary)", opacity: 0.8 }}>
-              • Neo4j / NetworkX<br/>
-              • Embedding Search<br/>
-              • Context Retrieval
-            </div>
-          </motion.div>
-
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.6 }}
-            style={{ width: "220px", background: "#FFF", border: "1px solid var(--glass-border)", borderRadius: "20px", padding: "20px", textAlign: "center", boxShadow: "0 8px 24px rgba(0,0,0,0.05)" }}
-          >
-            <div style={{ fontWeight: 700, fontSize: "16px", color: "var(--warning)" }}>Agentation MCP</div>
-            <div style={{ fontSize: "12px", color: "var(--text-primary)", opacity: 0.6, marginTop: "8px" }}>Model Context Protocol</div>
-            <div style={{ marginTop: "12px", fontSize: "11px", color: "var(--text-primary)", opacity: 0.8 }}>
-              • Standardized Interface<br/>
-              • Tool Execution<br/>
-              • Secure Sandboxing
-            </div>
-          </motion.div>
-        </div>
-
+                {step.subItems && (
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                    {step.subItems.map((sub) => (
+                      <span key={sub} className="chip" style={{ fontSize: 10, padding: "2px 8px", background: "rgba(255,255,255,0.03)" }}>
+                        {sub}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          );
+        })}
       </div>
     </div>
   );

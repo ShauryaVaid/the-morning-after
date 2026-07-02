@@ -24,12 +24,17 @@ class InspectorService:
             
         memories = []
         for event in episode.get("timeline", []):
-            if event["event"] == "Memory Stored":
+            if event.get("event") == "Memory Stored":
+                raw = str(event.get("details", ""))
+                content = raw.replace("Stored memory context for: '", "").rstrip("'...")
                 memories.append({
-                    "id": event["timestamp"],
-                    "content": event["details"].replace("Stored memory context for: '", "").strip("'..."),
+                    "id": str(event.get("timestamp", "")),
+                    "content": content,
                     "type": "Knowledge Graph",
-                    "confidence": "0.95"
+                    "confidence": "0.95",
+                    "created": str(event.get("timestamp", "")),
+                    "details": content,
+                    "tag": "memory",
                 })
         
         return {

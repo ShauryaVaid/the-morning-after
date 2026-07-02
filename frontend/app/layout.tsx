@@ -1,3 +1,10 @@
+import "./globals.css";
+
+export const metadata = {
+  title: "Doug — The Morning After",
+  description: "An AI recovery companion powered by Cognee long-term memory.",
+};
+
 export default function RootLayout({
   children,
 }: {
@@ -5,39 +12,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body
-        style={{
-          margin: 0,
-          background: "var(--bg-main)",
-          overflow: "hidden",
-          fontFamily: "'Inter', 'SF Pro Display', sans-serif",
-          color: "var(--text-primary)"
-        }}
-      >
-        <style dangerouslySetInnerHTML={{__html: `
-          :root {
-            --bg-main: #F7F7F8;
-            --glass-bg: rgba(255, 255, 255, 0.72);
-            --glass-border: rgba(255, 255, 255, 0.35);
-            --glass-blur: 30px;
-            --text-primary: #111827;
-            --accent: #6366F1;
-            --success: #22C55E;
-            --warning: #F59E0B;
-          }
-          
-          /* Hide scrollbar for Chrome, Safari and Opera */
-          ::-webkit-scrollbar {
-            display: none;
-          }
-          /* Hide scrollbar for IE, Edge and Firefox */
-          * {
-            -ms-overflow-style: none;  /* IE and Edge */
-            scrollbar-width: none;  /* Firefox */
-          }
-        `}} />
-        {children}
-      </body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }
